@@ -2,801 +2,598 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Surebet Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Verdeel je inzet over alle uitkomsten van een surebet en zie wat je terugkrijgt.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Rekenmachine – Surebetje</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/geologica-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    @font-face {
+      font-family: "Geologica"; font-weight: 300 600; font-display: swap;
+      src: url("fonts/geologica-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: "Geologica"; font-weight: 300 600; font-display: swap;
+      src: url("fonts/geologica-latin-ext.woff2") format("woff2");
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+
+    /* Kleuren en maten van de website (voorstellen/ronde-3/bron/stijl.css) */
+    :root {
+      --wit: #ffffff; --zwart: #1c1a16; --geel: #f5c63c;
+      --vlak: #2a2721; --veld: #38342c; --rand-veld: #857f72; --lijn-zwart: #45413a;
+      --licht: #c9c4b8; --zacht-zwart: #a39d8f;
+      --grijs: #57534a; --lijn: #e4e0d6;
+      --deel-3: #b9b2a2; --deel-4: #dcae2b; --deel-5: #968f80; --slot: #57503f;
+      --fout: #ff9d85;
+      --t1: .875rem; --t2: 1rem; --t3: 1.125rem; --t4: 1.25rem; --t5: 1.75rem;
+      --snel: .16s; --rustig: .32s; --uit: cubic-bezier(.16, 1, .3, 1);
+      --rand: clamp(20px, 3.4vw, 56px);
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+    html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--zwart) transparent; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #1a1a2e;
-      color: #eee;
-      min-height: 100vh;
-      padding: 16px 12px;
+      min-height: 100svh; display: flex; flex-direction: column;
+      background: var(--wit); color: var(--zwart);
+      font: 350 var(--t3)/1.5 "Geologica", sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    .card {
-      background: #16213e;
-      border-radius: 16px;
-      padding: 20px;
-      width: 100%;
-      max-width: 720px;
-      margin: 0 auto;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    ::selection { background: var(--geel); color: var(--zwart); }
+    button, input { font: inherit; color: inherit; }
+    button { border: 0; background: none; padding: 0; cursor: pointer; }
+    fieldset { border: 0; padding: 0; min-width: 0; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2.5px solid currentColor; outline-offset: 3px; }
+    .w { width: 100%; max-width: 1480px; margin-inline: auto; padding-inline: var(--rand); }
+    .alleen-voorlezen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    /* ── Kop en voet van de pagina ── */
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 84px; font-size: var(--t2); }
+    .merk { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--t4); line-height: 24px; letter-spacing: -.01em; }
+    .merk svg { width: 24px; height: 24px; overflow: visible; }
+    .voet {
+      margin-top: auto; padding-block: 56px 32px;
+      display: grid; grid-template-columns: auto minmax(0, 62ch); justify-content: space-between; gap: 12px 48px;
+      font-size: var(--t2); color: var(--grijs);
+    }
+    .voet .merk { color: var(--zwart); align-self: start; }
+
+    /* ── Indeling ── */
+    main {
+      padding-top: 24px;
+      display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: auto 1fr;
+      gap: 32px clamp(32px, 5vw, 80px); align-items: start;
+    }
+    .titel { grid-area: 1 / 1; padding-top: 20px; }
+    .uitleg { grid-area: 2 / 1; }
+    .paneel { grid-area: 1 / 2 / 3 / 3; }
+    h1 { font-weight: 500; font-size: clamp(2rem, 3.3vw, 3rem); line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+    .markt { margin-top: 12px; font-size: var(--t4); line-height: 1.4; color: var(--grijs); overflow-wrap: anywhere; }
+    .aantal { margin-top: 24px; }
+
+    .uitleg > p { max-width: 44ch; color: var(--grijs); text-wrap: pretty; }
+    #tip { margin-bottom: 28px; }
+    details { border-block: 1px solid var(--lijn); }
+    summary {
+      cursor: pointer; list-style: none; padding: 16px 0;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 500;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: ""; width: 14px; height: 14px; flex: none;
+      background: linear-gradient(currentColor, currentColor) center/100% 1.6px no-repeat, linear-gradient(currentColor, currentColor) center/1.6px 100% no-repeat;
+      transition: rotate var(--rustig) var(--uit);
+    }
+    details[open] > summary::after { rotate: 45deg; }
+    .som { padding-bottom: 20px; font-size: var(--t2); color: var(--grijs); }
+    .som p + p { margin-top: 12px; }
+    .som output { display: block; margin-top: 4px; color: var(--zwart); font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+    /* ── De rekenmachine: de kaart uit de melding, maar nu invulbaar ── */
+    .paneel {
+      container-type: inline-size;
+      background: var(--vlak); color: var(--wit); border-radius: 20px; padding: 28px 32px 32px;
+    }
+    .paneel-kop { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; color: var(--licht); font-size: var(--t2); }
+    .paneel-kop output { font-weight: 600; font-size: var(--t5); line-height: 1.2; letter-spacing: -.01em; color: var(--geel); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .paneel-kop output.min { color: var(--fout); }
+
+    .rij { display: grid; grid-template-columns: minmax(0, 1fr) 96px 172px 116px; gap: 0 16px; align-items: center; }
+    .totaal { margin-top: 20px; }
+    .totaal label { grid-column: 1 / 3; font-weight: 500; font-size: var(--t4); }
+    .totaal .veld { grid-column: 3; }
+
+    .veld { position: relative; display: flex; align-items: center; height: 52px; border: 1.5px solid var(--rand-veld); border-radius: 10px; background: var(--veld); transition: border-color var(--snel) var(--uit); }
+    .veld:hover { border-color: var(--licht); }
+    .veld:focus-within { outline: 2.5px solid var(--wit); outline-offset: 3px; }
+    .veld input {
+      flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 14px; border: 0; background: none; outline: 0;
+      font-weight: 500; font-size: var(--t4); font-variant-numeric: tabular-nums; caret-color: currentColor;
+    }
+    .veld input::placeholder { color: var(--zacht-zwart); opacity: 1; font-weight: 350; }
+    .veld span { padding-left: 14px; font-weight: 500; font-size: var(--t4); }
+    .veld span + input { padding-left: 7px; }
+    .veld:has([aria-invalid=true]) { border-color: var(--fout); }
+
+    /* De balk en de inzetvelden delen hun kleur: zo zie je welk deel van je geld waar heen gaat */
+    .balk { display: flex; gap: 4px; height: 14px; margin-top: 24px; border-radius: 7px; overflow: hidden; }
+    .balk i { flex: 1 1 0; min-width: 4px; border-radius: 2px; background: var(--kleur); transition: flex-grow var(--rustig) var(--uit); }
+    .k0 { --kleur: var(--wit); } .k1 { --kleur: var(--geel); } .k2 { --kleur: var(--deel-3); } .k3 { --kleur: var(--deel-4); } .k4 { --kleur: var(--deel-5); }
+
+    .koppen { margin-top: 24px; font-size: var(--t1); color: var(--licht); }
+    .koppen :last-child { text-align: right; }
+    .uitkomsten { list-style: none; padding: 0; margin-top: 8px; }
+    .uitkomst { padding: 14px 0; border-top: 1px solid var(--lijn-zwart); }
+    .kant { display: contents; }
+    .naam { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+    .naam b { display: block; font-weight: 500; }
+    .naam small { font-size: var(--t2); color: var(--licht); }
+    .herstel { font-size: var(--t2); color: var(--licht); text-decoration: underline; text-underline-offset: .25em; text-align: left; }
+    .herstel:hover { color: var(--wit); }
+    .terug { grid-column: 4; grid-row: 1; text-align: right; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .terug small { display: block; font-size: var(--t2); font-weight: 350; color: var(--licht); }
+    .terug.min small { color: var(--fout); }
+    .invoer label { display: none; }
+
+    .inzet .veld { background: var(--kleur); border-color: var(--kleur); color: var(--zwart); }
+    .inzet .veld input::placeholder { color: var(--grijs); }
+    .slot { position: relative; flex: none; width: 44px; height: 100%; display: grid; place-items: center; border-radius: 8px; color: var(--slot); }
+    .slot svg { width: 20px; height: 20px; }
+    .slot:hover, .slot[aria-pressed=true] { color: var(--zwart); }
+    .slot:focus-visible { outline: 2.5px solid var(--zwart); outline-offset: -5px; }
+    .slot .dicht, .slot[aria-pressed=true] .open { display: none; }
+    .slot[aria-pressed=true] .dicht { display: block; }
+
+    .hulp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: end; padding-top: 18px; border-top: 1px solid var(--lijn-zwart); }
+    .hulp > p { font-size: var(--t2); line-height: 1.45; color: var(--licht); max-width: 38ch; text-wrap: pretty; }
+    legend { padding: 0; margin-bottom: 8px; font-size: var(--t2); }
+    .hulp legend { font-size: var(--t1); color: var(--licht); }
+    .keuzes { display: flex; flex-wrap: wrap; gap: 8px; }
+    .keuzes label { position: relative; cursor: pointer; }
+    .keuzes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+    .keuzes span { display: flex; align-items: center; height: 44px; padding: 0 14px; border: 1.5px solid var(--rand-veld); border-radius: 10px; font-size: var(--t2); white-space: nowrap; transition: background-color var(--snel) var(--uit), border-color var(--snel) var(--uit), color var(--snel) var(--uit), transform var(--snel) var(--uit); }
+    .keuzes label:active span { transform: scale(.98); }
+    .keuzes input:hover + span { border-color: currentColor; }
+    .keuzes input:focus-visible + span { outline: 2.5px solid currentColor; outline-offset: 3px; }
+    .hulp .keuzes input:checked + span { background: var(--licht); border-color: var(--licht); color: var(--zwart); }
+    .aantal .keuzes input:checked + span { background: var(--geel); border-color: var(--zwart); }
+    .keuzes input:checked:focus-visible + span { outline-color: var(--wit); }
+    .aantal .keuzes input:checked:focus-visible + span { outline-color: var(--zwart); }
+
+    .resultaat { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--lijn-zwart); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 40px; align-items: start; }
+    .bericht { max-width: 38ch; text-wrap: pretty; min-height: 3em; }
+    .bericht b { font-weight: 500; white-space: nowrap; }
+    .bericht.min { color: var(--fout); }
+    dl { display: grid; grid-template-columns: auto auto; gap: 6px 24px; font-size: var(--t2); line-height: 24px; }
+    dt { color: var(--licht); }
+    dd { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    dl .groot { font-size: var(--t4); }
+    dl .min { color: var(--fout); }
+
+    /* ── Smal paneel: naam en opbrengst boven, odds en inzet eronder ── */
+    @container (max-width: 559px) {
+      .totaal { display: block; }
+      .totaal label { display: block; margin-bottom: 8px; font-size: var(--t3); }
+      .totaal .veld { height: 56px; }
+      .totaal .veld input, .totaal .veld span { font-size: 1.5rem; }
+      .balk { margin-top: 20px; }
+      .koppen { display: none; }
+      .uitkomsten { margin-top: 20px; }
+      .uitkomst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 16px 0 18px; }
+      .kant { display: flex; justify-content: space-between; align-items: start; gap: 16px; grid-column: 1 / -1; }
+      .invoer { align-self: end; }
+      .invoer label { display: block; margin-bottom: 4px; font-size: var(--t1); color: var(--licht); }
+      .hulp, .resultaat { grid-template-columns: minmax(0, 1fr); }
+      .resultaat dl { grid-template-columns: auto minmax(0, 1fr); }
+      .resultaat dd { white-space: normal; }
+      .bericht { min-height: 0; }
     }
 
-    h1 { font-size: 1.15rem; color: #00c853; margin-bottom: 4px; }
-    .match  { font-size: 0.85rem; color: #aaa; margin-bottom: 2px; }
-    .market { font-size: 0.78rem; color: #5c9eff; margin-bottom: 16px; font-style: italic; }
-
-    /* ── DESKTOP TABLE ── */
-    .desktop-view { display: block; }
-    .mobile-view  { display: none; }
-
-    .table-wrap { overflow-x: auto; }
-    .calc-table { width: 100%; border-collapse: collapse; min-width: 480px; }
-    .calc-table th {
-      font-size: 0.70rem; color: #888; text-align: center;
-      padding: 0 4px 8px; font-weight: 600; letter-spacing: .04em;
+    @media (max-width: 1120px) {
+      main { display: flex; flex-direction: column; align-items: stretch; gap: 24px; padding-top: 8px; }
+      .titel { padding-top: 0; }
+      .uitleg > p { max-width: 60ch; }
     }
-    .calc-table th.left { text-align: left; }
-    .calc-table td { padding: 5px 3px; vertical-align: middle; }
-
-    .leg-num { font-size: 0.75rem; color: #aaa; width: 22px; text-align: right; padding-right: 4px; }
-
-    input[type="number"], input[type="text"] {
-      background: #0d2545;
-      border: 1.5px solid #3a5a9a;
-      color: #fff;
-      border-radius: 6px;
-      padding: 5px 6px;
-      font-size: 0.85rem;
-      outline: none;
-      transition: border .2s, box-shadow .2s;
-      -moz-appearance: textfield;
-      min-width: 0;
+    @media (max-width: 640px) {
+      .top { height: 64px; }
+      h1 { font-size: 1.875rem; }
+      .markt { margin-top: 6px; font-size: var(--t3); }
+      .paneel { margin-inline: -8px; padding: 20px 18px 24px; border-radius: 16px; }
+      .voet { grid-template-columns: 1fr; padding-top: 40px; }
     }
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
-    input[type="number"]:focus, input[type="text"]:focus {
-      border-color: #00c853;
-      box-shadow: 0 0 0 2px rgba(0,200,83,0.15);
-    }
-    input[type="number"]:hover:not(:focus), input[type="text"]:hover:not(:focus) { border-color: #5c9eff; }
-    input.error {
-      border-color: #ff5555 !important;
-      box-shadow: 0 0 0 2px rgba(255,85,85,0.15) !important;
-    }
-    .odds-inp  { width: 80px; }
-    .stake-inp { width: 80px; }
-
-    .currency { font-size: 0.72rem; color: #888; padding-left: 1px; white-space: nowrap; }
-
-    .col-d, .col-f { width: 36px; text-align: center; }
-
-    /* ── CHECKBOX ── */
-    .col-d input[type="checkbox"] {
-      width: 16px; height: 16px; cursor: pointer; accent-color: #00c853;
-    }
-
-    /* ── CUSTOM RADIO ── */
-    .fixed-radio {
-      width: 16px; height: 16px; cursor: pointer;
-      appearance: none; -webkit-appearance: none;
-      border: 2px solid #3a5a9a;
-      border-radius: 50%;
-      background: #0d2545;
-      transition: all .15s;
-      position: relative;
-      display: inline-block;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
-    .fixed-radio:checked {
-      border-color: #2196f3;
-      background: #2196f3;
-      box-shadow: 0 0 0 3px rgba(33,150,243,0.3);
-    }
-    .fixed-radio:checked::after {
-      content: '';
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: #fff;
-    }
-    .fixed-radio:hover:not(:checked) { border-color: #5c9eff; }
-
-    .col-profit { width: 90px; text-align: right; font-size: 0.85rem; white-space: nowrap; }
-    .profit-pos  { color: #00c853; font-weight: 600; }
-    .profit-neg  { color: #ff5555; }
-    .profit-zero { color: #888; }
-
-    .leg-label {
-      font-size: 0.72rem; color: #7a9acc; max-width: 120px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .leg-bm {
-      font-size: 0.68rem; color: #5c9eff; font-weight: 600;
-      max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-
-    .sep td { border-top: 1px solid #2a2a5a; padding-top: 10px; }
-    .total-label { font-size: 0.78rem; color: #aaa; text-align: right; padding-right: 4px; font-weight: 600; }
-
-    .th-icon { display: flex; align-items: center; justify-content: center; gap: 3px; }
-    .tip {
-      display: inline-block; width: 14px; height: 14px;
-      background: #2a2a5a; border-radius: 50%; font-size: .65rem;
-      text-align: center; line-height: 14px; cursor: help; color: #aaa;
-    }
-
-    /* ── MOBILE CARDS ── */
-    .leg-card {
-      background: #0d2545;
-      border: 1.5px solid #3a5a9a;
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.3);
-    }
-    .leg-card-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid #1e3a6a;
-    }
-    .leg-card-title {
-      font-size: 0.8rem; color: #5c9eff; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.05em;
-    }
-    .leg-card-subtitle {
-      font-size: 0.72rem; color: #7a9acc; margin-top: 2px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px;
-    }
-    .leg-card-profit { font-size: 1rem; font-weight: 700; }
-
-    .leg-card-row {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
-    }
-    .leg-card-label {
-      font-size: 0.72rem; color: #7a9acc; width: 52px; flex-shrink: 0;
-      font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
-    }
-    .leg-card-row input[type="number"], .leg-card-row input[type="text"] {
-      flex: 1;
-      background: #0a1e3d;
-      border: 1.5px solid #3a5a9a;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.9rem;
-    }
-    .leg-card-row input:focus {
-      border-color: #00c853;
-      box-shadow: 0 0 0 2px rgba(0,200,83,0.15);
-    }
-    .leg-card-row input.error {
-      border-color: #ff5555;
-      box-shadow: 0 0 0 2px rgba(255,85,85,0.15);
-    }
-
-    .df-row {
-      display: flex; gap: 16px; align-items: center;
-      padding: 8px 10px;
-      background: #0a1e3d;
-      border-radius: 8px;
-      border: 1px solid #1e3a6a;
-    }
-    .df-item { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #aaa; }
-    .df-item input[type="radio"] {
-      width: 16px; height: 16px; cursor: pointer;
-      appearance: none; -webkit-appearance: none;
-      border: 2px solid #3a5a9a;
-      border-radius: 50%;
-      background: #0a1e3d;
-      transition: all .15s;
-      position: relative;
-      display: inline-block;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
-    .df-item input[type="radio"]:checked {
-      border-color: #2196f3;
-      background: #2196f3;
-      box-shadow: 0 0 0 3px rgba(33,150,243,0.3);
-    }
-    .df-item input[type="radio"]:checked::after {
-      content: '';
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: #fff;
-    }
-    .df-item input[type="checkbox"] {
-      width: 16px; height: 16px; cursor: pointer; accent-color: #00c853;
-    }
-
-    .total-card {
-      background: #0d2545;
-      border: 1.5px solid #5c9eff;
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 2px 12px rgba(92,158,255,0.1);
-    }
-    .total-card-title {
-      font-size: 0.8rem; color: #5c9eff; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.05em;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #1e3a6a;
-    }
-    .total-card-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .total-card-label {
-      font-size: 0.72rem; color: #7a9acc; width: 52px; flex-shrink: 0;
-      font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
-    }
-    .total-card-row input[type="number"] {
-      flex: 1;
-      background: #0a1e3d;
-      border: 1.5px solid #5c9eff;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.9rem;
-    }
-    .total-card-row input:focus { border-color: #00c853; box-shadow: 0 0 0 2px rgba(0,200,83,0.15); }
-
-    /* ── SUMMARY ── */
-    .summary {
-      background: #0d2545;
-      border: 1px solid #2a2a5a;
-      border-radius: 10px;
-      padding: 12px 16px;
-      display: flex; flex-wrap: wrap; gap: 16px;
-      margin-top: 4px;
-    }
-    .summary-item { display: flex; flex-direction: column; gap: 2px; }
-    .summary-label { font-size: 0.68rem; color: #7a9acc; text-transform: uppercase; letter-spacing: .04em; }
-    .summary-value { font-size: 0.9rem; font-weight: 700; }
-    .sv-profit { color: #00c853; }
-    .sv-neg    { color: #ff5555; }
-    .sv-neutral{ color: #aaa; }
-
-    @media (max-width: 600px) {
-      .desktop-view { display: none; }
-      .mobile-view  { display: block; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
-<div class="card">
-  <h1>⚡ Surebet Calculator</h1>
-  <div class="match" id="match-title"></div>
-  <div class="market" id="market-title"></div>
 
-  <!-- DESKTOP -->
-  <div class="desktop-view">
-    <div class="table-wrap">
-      <table class="calc-table">
-        <thead>
-          <tr>
-            <th class="left" colspan="2">Leg</th>
-            <th>Odds</th>
-            <th>Inzet (€)</th>
-            <th class="col-d">
-              <div class="th-icon">D <span class="tip" title="Distribute: inzet wordt automatisch herberekend">?</span></div>
-            </th>
-            <th class="col-f">
-              <div class="th-icon">F <span class="tip" title="Fixed: dit bedrag staat vast">?</span></div>
-            </th>
-            <th class="col-profit" style="text-align:right">Winst</th>
-          </tr>
-        </thead>
-        <tbody id="desktop-body"></tbody>
-        <tfoot id="desktop-foot"></tfoot>
-      </table>
-    </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-los" viewBox="0 0 24 24"><path d="M11.2 0a10.5 10.5 0 0 0 0 21z" fill="currentColor"/><path d="M12.8 3a10.5 10.5 0 0 1 0 21z" fill="var(--geel)"/></symbol>
+  <symbol id="logo-heel" viewBox="0 0 24 24"><path d="M12.2 1.5a10.5 10.5 0 0 0 0 21z" fill="currentColor"/><path d="M11.8 1.5a10.5 10.5 0 0 1 0 21z" fill="var(--geel)"/></symbol>
+  <symbol id="slot-open" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V7a4 4 0 0 1 7.7-1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="slot-dicht" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" fill="currentColor" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+
+<header class="top w">
+  <span class="merk"><svg aria-hidden="true"><use href="#logo-los"/></svg>Surebetje</span>
+  <span>Rekenmachine</span>
+</header>
+
+<main class="w">
+  <div class="titel">
+    <h1 id="wedstrijd">Verdeel je inzet</h1>
+    <p class="markt" id="markt">Vul de odds in. Wij rekenen uit hoeveel je op elke uitkomst zet.</p>
+    <fieldset class="aantal" id="aantal" hidden>
+      <legend>Aantal uitkomsten</legend>
+      <div class="keuzes">
+        <label><input type="radio" name="aantal" value="2" autocomplete="off" checked><span>2</span></label>
+        <label><input type="radio" name="aantal" value="3" autocomplete="off"><span>3</span></label>
+      </div>
+    </fieldset>
   </div>
 
-  <!-- MOBILE -->
-  <div class="mobile-view" id="mobile-cards"></div>
+  <section class="paneel" aria-label="Rekenmachine">
+    <div class="paneel-kop"><span>Winst volgens de odds</span><output id="procent">–</output></div>
 
-  <!-- SUMMARY -->
-  <div class="summary" id="summary">
-    <div class="summary-item">
-      <span class="summary-label">Rendement</span>
-      <span class="summary-value sv-neutral" id="sum-pct">—</span>
+    <div class="rij totaal">
+      <label for="totaal">Samen inzetten</label>
+      <div class="veld"><span aria-hidden="true">€</span><input id="totaal" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off"></div>
     </div>
-    <div class="summary-item">
-      <span class="summary-label">Totale inzet</span>
-      <span class="summary-value sv-neutral" id="sum-total">—</span>
+
+    <div class="balk" id="balk" aria-hidden="true"></div>
+
+    <div class="rij koppen" aria-hidden="true"><span>Uitkomst</span><span>Odds</span><span>Inzet</span><span>Terug</span></div>
+    <ul class="uitkomsten" id="uitkomsten"></ul>
+
+    <div class="hulp">
+      <p>Vul je zelf een inzet in, dan staat die vast en rekenen wij de rest uit. Met het slotje maak je hem weer los.</p>
+      <fieldset id="afronden">
+        <legend>Inzet afronden op</legend>
+        <div class="keuzes">
+          <label><input type="radio" name="afronden" value="0.01" autocomplete="off"><span>centen</span></label>
+          <label><input type="radio" name="afronden" value="1" autocomplete="off" checked><span>hele euro’s</span></label>
+          <label><input type="radio" name="afronden" value="5" autocomplete="off"><span>€ 5</span></label>
+        </div>
+      </fieldset>
     </div>
-    <div class="summary-item">
-      <span class="summary-label">Min. uitbetaling</span>
-      <span class="summary-value sv-neutral" id="sum-min">—</span>
+
+    <div class="resultaat">
+      <p class="bericht" id="bericht" aria-live="polite"></p>
+      <dl>
+        <dt>Samen ingezet</dt><dd id="ingezet">–</dd>
+        <dt>Winst</dt><dd class="groot" id="winst">–</dd>
+      </dl>
     </div>
-    <div class="summary-item">
-      <span class="summary-label">Winst</span>
-      <span class="summary-value sv-neutral" id="sum-profit">—</span>
-    </div>
+  </section>
+
+  <div class="uitleg">
+    <p id="tip">Kijk eerst bij de bookmakers of de odds nog kloppen. Zijn ze veranderd, pas ze dan hier aan.</p>
+    <details>
+      <summary>Zo rekenen we het uit</summary>
+      <div class="som">
+        <p>Per uitkomst delen we 1 door de odds. Is dat samen minder dan 1, dan is het een surebet.<output id="som-odds">–</output></p>
+        <p>Hoe verder onder de 1, hoe hoger de winst.<output id="som-winst">–</output></p>
+      </div>
+    </details>
   </div>
-</div>
+</main>
+
+<footer class="voet w">
+  <p class="merk"><svg aria-hidden="true"><use href="#logo-heel"/></svg>Surebetje</p>
+  <p>Odds kunnen veranderen en een bookmaker kan een inzet beperken, weigeren of ongeldig verklaren. Controleer altijd zelf voordat je inzet. 18+</p>
+</footer>
+
+<!-- Eén uitkomst. De teksten uit de link komen er via textContent in, nooit als HTML. -->
+<template id="sjabloon">
+  <li class="rij uitkomst">
+    <div class="kant">
+      <p class="naam"><b data-el="naam"></b><small data-el="bookmaker"></small> <button type="button" class="herstel" data-el="herstel" hidden></button></p>
+      <p class="terug" data-el="terug"><span class="alleen-voorlezen">Terug: </span><span data-el="terugbedrag">–</span><small data-el="winst"></small></p>
+    </div>
+    <div class="invoer">
+      <label data-el="oddslabel">Odds</label>
+      <div class="veld"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" data-el="odds"></div>
+    </div>
+    <div class="invoer inzet">
+      <label data-el="inzetlabel">Inzet</label>
+      <div class="veld"><span aria-hidden="true">€</span><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0" data-el="inzet"><button type="button" class="slot" aria-pressed="false" data-el="slot"><svg class="open" aria-hidden="true"><use href="#slot-open"/></svg><svg class="dicht" aria-hidden="true"><use href="#slot-dicht"/></svg></button></div>
+    </div>
+  </li>
+</template>
 
 <script>
-// ─────────────────────────────────────────────────────────────────────────────
-// STATE
-// ─────────────────────────────────────────────────────────────────────────────
-let numLegs    = 2;
-let fixedIndex = -1;   // -1 = total fixed; 0+ = leg index fixed
-
-// Per-leg state
-let S = []; // { odds, stake, distribute, label, bookmaker }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// URL PARAMS
-// ─────────────────────────────────────────────────────────────────────────────
-function parseURLParams() {
-  const p      = new URLSearchParams(window.location.search);
-  const match  = p.get('match')  || '';
-  const market = p.get('market') || '';
-  const odds   = (p.get('odds')   || '').split(',').map(Number).filter(Boolean);
+// ── De link uit Discord ──────────────────────────────────────
+// De scanner opent deze pagina met alles al ingevuld. Verander deze namen en
+// scheidingstekens niet zonder ook de scanner aan te passen
+// (getCalculatorUrl in src/discord/surebet_message.js):
+//   match   naam van de wedstrijd
+//   market  naam van de markt
+//   odds    odds met een punt, gescheiden door komma's:  1.95,2.25
+//   labels  uitkomsten, gescheiden door |:               Meer dan 8,5|Minder dan 8,5
+//   bms     bookmakers, gescheiden door |:               BetCity|Bet365
+//   stake   (mag ontbreken) totale inzet, anders 100
+function leesLink(zoektekst) {
+  const p      = new URLSearchParams(zoektekst);
+  const odds   = p.get('odds') ? p.get('odds').split(',').map(Number) : [];
   const labels = (p.get('labels') || '').split('|');
-  const bms    = (p.get('bms')    || '').split('|');
-  const stake  = parseFloat(p.get('stake')) || 100;
+  const bms    = (p.get('bms') || '').split('|');
+  const stake  = parseFloat(p.get('stake'));
 
-  if (match)  document.getElementById('match-title').textContent  = match;
-  if (market) document.getElementById('market-title').textContent = market;
-
-  numLegs = Math.max(2, odds.length);
-  S = Array.from({ length: numLegs }, (_, i) => ({
-    odds:       odds[i] || 2.0,
-    stake:      0,
-    distribute: true,
-    label:      labels[i] || `Uitkomst ${i+1}`,
-    bookmaker:  bms[i]    || '',
-  }));
-
-  // Set total stake and distribute from total
-  const totalInp = document.getElementById('total-inp');
-  if (totalInp) totalInp.value = stake;
-  recalculate(stake);
+  return {
+    wedstrijd: p.get('match') || '',
+    markt:     p.get('market') || '',
+    totaal:    stake > 0 && Number.isFinite(stake) ? stake : 100,
+    metOdds:   odds.length > 0,
+    uitkomsten: Array.from({ length: Math.max(2, odds.length) }, (_, i) =>
+      nieuweUitkomst(i, labels[i], bms[i], odds[i])),
+  };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// EFFECTIVE ODDS (no commission in this version)
-// ─────────────────────────────────────────────────────────────────────────────
-function effOdds(i) { return S[i].odds; }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// IMPLIED SUM & PROFIT PCT
-// ─────────────────────────────────────────────────────────────────────────────
-function impliedSum() {
-  let sum = 0;
-  for (let i = 0; i < numLegs; i++) {
-    const e = effOdds(i);
-    if (e <= 1) return NaN;
-    sum += 1 / e;
-  }
-  return sum;
+// vast = de inzet die de gebruiker zelf heeft ingevuld, of null als wij hem uitrekenen.
+function nieuweUitkomst(i, label, bookmaker, odds) {
+  const geldig = geldigeOdds(odds) ? odds : null;
+  return { label: label || `Uitkomst ${i + 1}`, bookmaker: bookmaker || '', odds: geldig, uitLink: geldig, vast: null, inzet: null };
 }
 
-function profitPct() {
-  const s = impliedSum();
-  return (isNaN(s) || s <= 0) ? NaN : (1 / s - 1) * 100;
+// ── Rekenen ──────────────────────────────────────────────────
+
+function geldigeOdds(v) { return Number.isFinite(v) && v > 1; }
+function opCenten(v)    { return Math.round(v * 100) / 100 || 0; }
+
+function rondAf(bedrag, stap) {
+  return stap < 1 ? opCenten(bedrag) : Math.round(bedrag / stap) * stap;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ROUNDING
-// ─────────────────────────────────────────────────────────────────────────────
-function doRound(val) { return Math.round(val); }
-
-function fmt(val) {
-  if (isNaN(val) || !isFinite(val)) return '0';
-  return parseFloat(val.toFixed(2)).toString();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RECALCULATE
-// ─────────────────────────────────────────────────────────────────────────────
-function recalculate(overrideTotal) {
-  const iSum = impliedSum();
-  if (isNaN(iSum) || iSum <= 0) { updateDisplay(); return; }
-
-  if (fixedIndex === -1) {
-    // Total is fixed
-    const totalEl = document.getElementById('total-inp');
-    const total   = overrideTotal != null ? overrideTotal : (parseFloat(totalEl?.value) || 0);
-    if (total <= 0) { updateDisplay(); return; }
-
-    const returnAmt = total / iSum;
-    for (let i = 0; i < numLegs; i++) {
-      if (!S[i].distribute) continue;
-      S[i].stake = doRound(returnAmt / effOdds(i));
-    }
-
-  } else {
-    // Specific leg is fixed → equal-return for others
-    const anchor    = S[fixedIndex];
-    const anchorEff = effOdds(fixedIndex);
-    if (anchorEff <= 1 || anchor.stake <= 0) { updateDisplay(); return; }
-
-    const returnAmt = anchor.stake * anchorEff;
-    for (let i = 0; i < numLegs; i++) {
-      if (i === fixedIndex || !S[i].distribute) continue;
-      const e = effOdds(i);
-      if (e > 1) S[i].stake = doRound(returnAmt / e);
-    }
-    syncStakesToDOM();
-    updateTotalFromLegs();
-    updateDisplay();
-    return;
+// Vult bij elke uitkomst de inzet in en geeft het resultaat terug, of null als
+// er nog odds ontbreken. Staat er niets vast, dan verdelen we het totaal. Staat
+// er wel iets vast, dan krijgen de andere uitkomsten dezelfde opbrengst. Bij
+// meer vaste inzetten kiezen we de laagste opbrengst: dat is in het slechtste
+// geval het gunstigst.
+function bereken(uitkomsten, totaal, stap) {
+  if (!uitkomsten.every(u => geldigeOdds(u.odds))) {
+    for (const u of uitkomsten) u.inzet = u.vast;
+    return null;
   }
 
-  syncStakesToDOM();
-  updateTotalFromLegs();
-  updateDisplay();
+  const som   = uitkomsten.reduce((s, u) => s + 1 / u.odds, 0);
+  const vaste = uitkomsten.filter(u => u.vast !== null);
+  const terug = vaste.length ? Math.min(...vaste.map(u => u.vast * u.odds)) : totaal / som;
+  for (const u of uitkomsten) u.inzet = u.vast ?? rondAf(terug / u.odds, stap);
+
+  const ingezet = opCenten(uitkomsten.reduce((s, u) => s + u.inzet, 0));
+  const winst   = uitkomsten.map(u => opCenten(u.inzet * u.odds - ingezet));
+  return { som, procent: opCenten((1 / som - 1) * 100), ingezet, winst, laagste: Math.min(...winst), hoogste: Math.max(...winst) };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SYNC
-// ─────────────────────────────────────────────────────────────────────────────
-function syncStakesToDOM() {
-  for (let i = 0; i < numLegs; i++) {
-    // Desktop
-    const dEl = document.getElementById(`d-stake-${i}`);
-    if (dEl && document.activeElement !== dEl) dEl.value = fmt(S[i].stake);
-    // Mobile
-    const mEl = document.getElementById(`m-stake-${i}`);
-    if (mEl && document.activeElement !== mEl) mEl.value = fmt(S[i].stake);
-  }
+// ── Getallen lezen en schrijven ──────────────────────────────
+
+// Leest zowel 1,95 als 1.95. Bij bedragen is 1.000 gewoon duizend euro.
+function leesGetal(tekst, isBedrag) {
+  let t = tekst.replace(/[€\s]/g, '');
+  const komma = t.lastIndexOf(','), punt = t.lastIndexOf('.');
+  if (komma > -1 && punt > -1) t = t.replaceAll(komma > punt ? '.' : ',', '');
+  else if (isBedrag && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replaceAll('.', '');
+  t = t.replace(',', '.');
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
 }
 
-function updateTotalFromLegs() {
-  const total = S.reduce((s, leg) => s + (leg.stake || 0), 0);
-  const tEl   = document.getElementById('total-inp');
-  const mTEl  = document.getElementById('m-total-inp');
-  if (tEl  && document.activeElement !== tEl)  tEl.value  = fmt(total);
-  if (mTEl && document.activeElement !== mTEl) mTEl.value = fmt(total);
+function komma(v, min, max = min) {
+  return v.toLocaleString('nl-NL', { minimumFractionDigits: min, maximumFractionDigits: max });
 }
+function alsOdds(v)   { return v === null ? '' : komma(v, 2, 3); }
+function alsInvoer(v) { return v === null ? '' : (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')); }
+function euro(v)      { return `${v < 0 ? '−' : ''}€\u00a0${komma(Math.abs(v), 2)}`; }
+function metTeken(v)  { return (v > 0 ? '+' : '') + euro(v); }
 
-function syncAllFromDOM() {
-  for (let i = 0; i < numLegs; i++) {
-    const dOdds  = document.getElementById(`d-odds-${i}`);
-    const dStake = document.getElementById(`d-stake-${i}`);
-    const mOdds  = document.getElementById(`m-odds-${i}`);
-    const mStake = document.getElementById(`m-stake-${i}`);
+// ── Pagina ───────────────────────────────────────────────────
 
-    const oddsEl  = document.activeElement === dOdds  ? dOdds  : (document.activeElement === mOdds  ? mOdds  : (dOdds  || mOdds));
-    const stakeEl = document.activeElement === dStake ? dStake : (document.activeElement === mStake ? mStake : (dStake || mStake));
+const $    = id => document.getElementById(id);
+const link = leesLink(location.search);
 
-    if (oddsEl)  { const v = parseFloat(oddsEl.value);  if (v > 1) S[i].odds  = v; }
-    if (stakeEl) { const v = parseFloat(stakeEl.value); if (!isNaN(v) && v >= 0) S[i].stake = v; }
-  }
-}
+let uitkomsten = link.uitkomsten;
+let totaal     = link.totaal;
+let stap       = 1;
+let rijen      = [];   // per uitkomst de onderdelen uit het sjabloon
 
-// ─────────────────────────────────────────────────────────────────────────────
-// UPDATE DISPLAY (profit cells + summary)
-// ─────────────────────────────────────────────────────────────────────────────
-function updateDisplay() {
-  const pct = profitPct();
+function bouwRijen() {
+  $('balk').replaceChildren();
+  $('uitkomsten').replaceChildren();
+  rijen = uitkomsten.map((u, i) => {
+    const rij = $('sjabloon').content.cloneNode(true).firstElementChild;
+    const el  = Object.fromEntries([...rij.querySelectorAll('[data-el]')].map(e => [e.dataset.el, e]));
+    const wie = [u.bookmaker, u.label].filter(Boolean).join(', ');
+    rij.classList.add(`k${i % 5}`);
 
-  // Per-leg returns
-  const returns    = S.map((s, i) => (s.stake || 0) * effOdds(i));
-  const totalStake = S.reduce((sum, s) => sum + (s.stake || 0), 0);
-  const minReturn  = Math.min(...returns);
+    el.naam.textContent      = u.label;
+    el.bookmaker.textContent = u.bookmaker;
+    el.herstel.textContent   = `Terug naar ${alsOdds(u.uitLink)}`;
+    el.odds.id  = el.oddslabel.htmlFor  = `odds-${i}`;
+    el.inzet.id = el.inzetlabel.htmlFor = `inzet-${i}`;
+    el.odds.setAttribute('aria-label', `Odds, ${wie}`);
+    el.inzet.setAttribute('aria-label', `Inzet, ${wie}`);
+    el.slot.setAttribute('aria-label', `Inzet vastzetten, ${wie}`);
 
-  for (let i = 0; i < numLegs; i++) {
-    const profit = returns[i] - totalStake;
-    const txt    = S[i].stake > 0
-      ? (profit >= 0 ? `+€${profit.toFixed(2)}` : `-€${Math.abs(profit).toFixed(2)}`)
-      : '—';
-    const cls = S[i].stake > 0 ? (profit >= 0 ? 'profit-pos' : 'profit-neg') : 'profit-zero';
-
-    const dEl = document.getElementById(`d-profit-${i}`);
-    const mEl = document.getElementById(`m-profit-${i}`);
-    if (dEl) { dEl.textContent = txt; dEl.className = `col-profit ${cls}`; }
-    if (mEl) { mEl.textContent = txt; mEl.className = `leg-card-profit ${cls}`; }
-  }
-
-  // Total profit cell
-  const totalProfit = totalStake > 0 ? minReturn - totalStake : NaN;
-  const tPEl  = document.getElementById('d-total-profit');
-  const mtPEl = document.getElementById('m-total-profit');
-  const tTxt  = totalStake > 0 ? (totalProfit >= 0 ? `+€${totalProfit.toFixed(2)}` : `-€${Math.abs(totalProfit).toFixed(2)}`) : '—';
-  const tCls  = totalStake > 0 ? (totalProfit >= 0 ? 'profit-pos' : 'profit-neg') : 'profit-zero';
-  if (tPEl)  { tPEl.textContent  = tTxt; tPEl.className  = `col-profit ${tCls}`; }
-  if (mtPEl) { mtPEl.textContent = tTxt; mtPEl.className = `leg-card-profit ${tCls}`; }
-
-  // Summary
-  const pctEl    = document.getElementById('sum-pct');
-  const totalEl  = document.getElementById('sum-total');
-  const minEl    = document.getElementById('sum-min');
-  const profitEl = document.getElementById('sum-profit');
-
-  if (pctEl) {
-    if (isNaN(pct)) { pctEl.textContent = '—'; pctEl.className = 'summary-value sv-neutral'; }
-    else if (pct > 0) { pctEl.textContent = `+${pct.toFixed(2)}%`; pctEl.className = 'summary-value sv-profit'; }
-    else { pctEl.textContent = `${pct.toFixed(2)}%`; pctEl.className = 'summary-value sv-neg'; }
-  }
-  if (totalEl)  totalEl.textContent  = totalStake > 0 ? `€${fmt(totalStake)}` : '—';
-  if (minEl)    minEl.textContent    = totalStake > 0 ? `€${minReturn.toFixed(2)}` : '—';
-  if (profitEl) {
-    if (totalStake > 0) {
-      profitEl.textContent = totalProfit >= 0 ? `+€${totalProfit.toFixed(2)}` : `-€${Math.abs(totalProfit).toFixed(2)}`;
-      profitEl.className   = totalProfit >= 0 ? 'summary-value sv-profit' : 'summary-value sv-neg';
-    } else {
-      profitEl.textContent = '—';
-      profitEl.className   = 'summary-value sv-neutral';
-    }
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// FIXED CHANGE
-// ─────────────────────────────────────────────────────────────────────────────
-function onFixedChange(val) {
-  const prev     = fixedIndex;
-  fixedIndex     = val;
-
-  // Sync all radios
-  document.querySelectorAll('.fixed-radio').forEach(r => {
-    r.checked = (parseInt(r.dataset.idx) === val);
-  });
-
-  if (val >= 0 && val < numLegs) {
-    // Read current stake of newly fixed leg as anchor
-    const dEl = document.getElementById(`d-stake-${val}`);
-    const mEl = document.getElementById(`m-stake-${val}`);
-    const v   = parseFloat((dEl || mEl)?.value);
-    if (!isNaN(v) && v >= 0) S[val].stake = v;
-
-    // Recalculate other legs for equal return
-    const anchorEff = effOdds(val);
-    if (anchorEff > 1 && S[val].stake > 0) {
-      const returnAmt = S[val].stake * anchorEff;
-      for (let i = 0; i < numLegs; i++) {
-        if (i === val || !S[i].distribute) continue;
-        const e = effOdds(i);
-        if (e > 1) S[i].stake = doRound(returnAmt / e);
+    koppelVeld(el.odds, {
+      stap: () => 0.01,
+      lees: () => u.odds,
+      zet:  v => { if (!geldigeOdds(v)) return false; u.odds = v; },
+      leeg: () => { u.odds = null; },
+    });
+    koppelVeld(el.inzet, {
+      bedrag: true,
+      stap: () => Math.max(1, stap),
+      lees: () => u.inzet,
+      zet:  v => { u.vast = v; },
+      leeg: () => { u.vast = null; },
+    });
+    el.herstel.addEventListener('click', () => { u.odds = u.uitLink; werkBij(); el.odds.focus(); });
+    el.slot.addEventListener('click', () => {
+      if (u.vast !== null) {
+        // Laatste slotje open: het totaal dat er nu staat is weer leidend.
+        if (uitkomsten.every(x => x === u || x.vast === null)) totaal = somInzet() || totaal;
+        u.vast = null;
+      } else {
+        u.vast = u.inzet;
       }
-    }
-    syncStakesToDOM();
-    updateTotalFromLegs();
-    updateDisplay();
-  } else {
-    // Total became fixed
-    recalculate();
-  }
-}
+      werkBij();
+    });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// INPUT HANDLERS
-// ─────────────────────────────────────────────────────────────────────────────
-function onOddsChange(i, val) {
-  const v = parseFloat(val);
-  if (isNaN(v) || v <= 1) return;
-  S[i].odds = v;
-  // Sync the other odds input (desktop↔mobile)
-  const dEl = document.getElementById(`d-odds-${i}`);
-  const mEl = document.getElementById(`m-odds-${i}`);
-  if (dEl && document.activeElement !== dEl) dEl.value = val;
-  if (mEl && document.activeElement !== mEl) mEl.value = val;
-  recalculate();
-}
-
-function onStakeChange(i, val) {
-  const v = parseFloat(val);
-  if (isNaN(v) || v < 0) return;
-  S[i].stake = v;
-
-  // Sync the other stake input (desktop↔mobile)
-  const dEl = document.getElementById(`d-stake-${i}`);
-  const mEl = document.getElementById(`m-stake-${i}`);
-  if (dEl && document.activeElement !== dEl) dEl.value = fmt(v);
-  if (mEl && document.activeElement !== mEl) mEl.value = fmt(v);
-
-  if (fixedIndex === i) {
-    // This leg is fixed → recalculate others
-    recalculate();
-  } else {
-    // Just update total and display
-    updateTotalFromLegs();
-    updateDisplay();
-  }
-}
-
-function onTotalChange(val) {
-  const v = parseFloat(val);
-  if (isNaN(v) || v < 0) return;
-
-  // Sync both total inputs
-  const dEl = document.getElementById('total-inp');
-  const mEl = document.getElementById('m-total-inp');
-  if (dEl && document.activeElement !== dEl) dEl.value = fmt(v);
-  if (mEl && document.activeElement !== mEl) mEl.value = fmt(v);
-
-  // Move fixed point to total and recalculate
-  fixedIndex = -1;
-  document.querySelectorAll('.fixed-radio').forEach(r => {
-    r.checked = (parseInt(r.dataset.idx) === -1);
+    const deel = document.createElement('i');
+    deel.className = `k${i % 5}`;
+    $('balk').append(deel);
+    $('uitkomsten').append(rij);
+    return { ...el, deel };
   });
-  recalculate();
 }
 
-function onDistributeChange(i, checked) {
-  S[i].distribute = checked;
-  recalculate();
+// Tijdens het typen rekenen we mee zodra er een bruikbaar getal staat. Pas als
+// je het veld verlaat, controleren we het en maken we het netjes op.
+function koppelVeld(veld, { bedrag = false, stap, lees, zet, leeg }) {
+  let getypt = false, netBinnen = false;
+
+  // Bij binnenkomst het hele getal selecteren, zodat je er meteen overheen typt.
+  // Een klik zet daarna de cursor neer, dus dan nog een keer. Bewust zonder
+  // setTimeout: een late selectie overschrijft wat je intussen al hebt getypt.
+  veld.addEventListener('focus', () => { getypt = false; netBinnen = true; veld.select(); });
+  veld.addEventListener('click', () => {
+    if (netBinnen && !getypt && veld.selectionStart === veld.selectionEnd) veld.select();
+    netBinnen = false;
+  });
+  veld.addEventListener('input', () => {
+    getypt = true;
+    const v = leesGetal(veld.value, bedrag);
+    if (Number.isFinite(v) && zet(v) !== false) werkBij();
+  });
+  veld.addEventListener('blur', () => {
+    if (getypt && !(leesGetal(veld.value, bedrag) > (bedrag ? -1 : 1))) leeg();
+    werkBij();
+  });
+  veld.addEventListener('keydown', e => {
+    if (e.key === 'Enter') veld.blur();
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const nieuw = opCenten(Math.max(0, (lees() ?? 0) + (e.key === 'ArrowUp' ? 1 : -1) * stap()));
+    if (zet(nieuw) === false) return;
+    veld.value = bedrag ? alsInvoer(nieuw) : alsOdds(nieuw);
+    werkBij();
+  });
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// RENDER
-// ─────────────────────────────────────────────────────────────────────────────
-function render() {
-  renderDesktop();
-  renderMobile();
+function somInzet() { return opCenten(uitkomsten.reduce((s, u) => s + (u.inzet ?? 0), 0)); }
+
+// ── Bijwerken ────────────────────────────────────────────────
+
+function vulVeld(veld, tekst) { if (document.activeElement !== veld) veld.value = tekst; }
+
+function werkBij() {
+  const r = bereken(uitkomsten, totaal, stap);
+  const ietsVast = uitkomsten.some(u => u.vast !== null);
+
+  vulVeld($('totaal'), alsInvoer(ietsVast ? somInzet() : totaal));
+
+  uitkomsten.forEach((u, i) => {
+    const el = rijen[i];
+    vulVeld(el.odds, alsOdds(u.odds));
+    vulVeld(el.inzet, alsInvoer(u.inzet));
+    el.odds.setAttribute('aria-invalid', String(u.odds === null && u.uitLink !== null));
+    el.slot.setAttribute('aria-pressed', String(u.vast !== null));
+    el.herstel.hidden = u.uitLink === null || u.odds === u.uitLink;
+    el.deel.style.flexGrow = r?.ingezet ? u.inzet : 1;
+
+    const toon = r !== null && r.ingezet > 0;
+    el.terugbedrag.textContent = toon ? euro(u.inzet * u.odds) : '–';
+    el.winst.textContent       = toon ? metTeken(r.winst[i]) : '';
+    el.terug.classList.toggle('min', toon && r.winst[i] < 0);
+  });
+
+  $('procent').textContent = r ? `${komma(r.procent, 2).replace('-', '−')}%` : '–';
+  $('procent').classList.toggle('min', r !== null && r.procent <= 0);
+
+  $('ingezet').textContent = r ? euro(r.ingezet) : '–';
+  // Twee mogelijke bedragen: het één of het ander. Bij meer is het een bereik.
+  const tussen = r && new Set(r.winst).size > 2 ? 'tot' : 'of';
+  $('winst').textContent   = !r || !r.ingezet ? '–'
+    : r.laagste === r.hoogste ? euro(r.laagste) : `${euro(r.laagste)} ${tussen} ${euro(r.hoogste)}`;
+  $('winst').classList.toggle('min', r !== null && r.laagste < 0);
+
+  toonBericht(r, ietsVast);
+  toonSom(r);
 }
 
-function renderDesktop() {
-  const tbody = document.getElementById('desktop-body');
-  const tfoot = document.getElementById('desktop-foot');
-  tbody.innerHTML = '';
+function toonBericht(r, ietsVast) {
+  const vak = $('bericht');
+  const vet = tekst => Object.assign(document.createElement('b'), { textContent: tekst });
+  const veranderd = uitkomsten.some(u => u.uitLink !== null && u.odds !== u.uitLink);
+  let fout = true, delen;
 
-  for (let i = 0; i < numLegs; i++) {
-    const s  = S[i];
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="leg-num">${i+1}</td>
-      <td>
-        <div class="leg-label" title="${s.label}">${s.label}</div>
-        <div class="leg-bm">${s.bookmaker}</div>
-      </td>
-      <td>
-        <input type="number" class="odds-inp" id="d-odds-${i}" value="${s.odds.toFixed(2)}" step="0.01" min="1.01"
-          oninput="onOddsChange(${i}, this.value)">
-      </td>
-      <td>
-        <input type="number" class="stake-inp" id="d-stake-${i}" value="${fmt(s.stake)}" step="1" min="0"
-          oninput="onStakeChange(${i}, this.value)">
-        <span class="currency">€</span>
-      </td>
-      <td class="col-d">
-        <input type="checkbox" ${s.distribute ? 'checked' : ''} onchange="onDistributeChange(${i}, this.checked)">
-      </td>
-      <td class="col-f">
-        <input type="radio" class="fixed-radio" name="fixed-grp" data-idx="${i}" ${fixedIndex === i ? 'checked' : ''}
-          onchange="onFixedChange(${i})">
-      </td>
-      <td class="col-profit profit-zero" id="d-profit-${i}">—</td>
-    `;
-    tbody.appendChild(tr);
+  if (!r) {
+    fout  = false;
+    delen = ['Vul bij elke uitkomst de odds in. Odds zijn altijd hoger dan 1.'];
+  } else if (!r.ingezet) {
+    fout  = false;
+    delen = ['Vul in hoeveel je samen wilt inzetten.'];
+  } else if (r.procent === 0) {
+    delen = ['Met deze odds houd je niets over.'];
+  } else if (r.procent < 0) {
+    delen = [`Met deze odds is het geen surebet${veranderd ? ' meer' : ''}. Hoe je je geld ook verdeelt, je kunt verliezen.`];
+  } else if (r.laagste < 0) {
+    const slechtste = uitkomsten[r.winst.indexOf(r.laagste)];
+    delen = ['Bij ', vet(slechtste.label), ' verlies je ', vet(euro(-r.laagste)), '. ',
+      ietsVast ? 'Maak een slotje los, dan verdelen we je inzet opnieuw.' : 'Rond af op centen of zet samen meer in.'];
+  } else {
+    fout  = false;
+    delen = ['Wat de uitslag ook wordt, je krijgt minstens ', vet(euro(opCenten(r.ingezet + r.laagste))), ' terug.'];
   }
 
-  // Total row
-  tfoot.innerHTML = `
-    <tr class="sep">
-      <td colspan="2" class="total-label">Totaal</td>
-      <td></td>
-      <td>
-        <input type="number" class="stake-inp" id="total-inp" value="100" step="1" min="0"
-          oninput="onTotalChange(this.value)">
-        <span class="currency">€</span>
-      </td>
-      <td class="col-d">
-        <input type="checkbox" checked disabled style="opacity:0.4">
-      </td>
-      <td class="col-f">
-        <input type="radio" class="fixed-radio" name="fixed-grp" data-idx="-1" ${fixedIndex === -1 ? 'checked' : ''}
-          onchange="onFixedChange(-1)">
-      </td>
-      <td class="col-profit profit-zero" id="d-total-profit">—</td>
-    </tr>
-  `;
+  vak.classList.toggle('min', fout);
+  vak.replaceChildren(...delen);
 }
 
-function renderMobile() {
-  const container = document.getElementById('mobile-cards');
-  container.innerHTML = '';
-
-  for (let i = 0; i < numLegs; i++) {
-    const s   = S[i];
-    const div = document.createElement('div');
-    div.className = 'leg-card';
-    div.innerHTML = `
-      <div class="leg-card-header">
-        <div>
-          <div class="leg-card-title">Leg ${i+1} — ${s.bookmaker || `Leg ${i+1}`}</div>
-          <div class="leg-card-subtitle">${s.label}</div>
-        </div>
-        <div class="leg-card-profit profit-zero" id="m-profit-${i}">—</div>
-      </div>
-      <div class="leg-card-row">
-        <span class="leg-card-label">Odds</span>
-        <input type="number" id="m-odds-${i}" value="${s.odds.toFixed(2)}" step="0.01" min="1.01"
-          oninput="onOddsChange(${i}, this.value)">
-      </div>
-      <div class="leg-card-row">
-        <span class="leg-card-label">Inzet €</span>
-        <input type="number" id="m-stake-${i}" value="${fmt(s.stake)}" step="1" min="0"
-          oninput="onStakeChange(${i}, this.value)">
-      </div>
-      <div class="df-row">
-        <div class="df-item">
-          <input type="checkbox" ${s.distribute ? 'checked' : ''} onchange="onDistributeChange(${i}, this.checked)">
-          <span>Distribute</span>
-        </div>
-        <div class="df-item">
-          <input type="radio" class="fixed-radio" name="fixed-grp" data-idx="${i}" ${fixedIndex === i ? 'checked' : ''}
-            onchange="onFixedChange(${i})">
-          <span>Fixed</span>
-        </div>
-      </div>
-    `;
-    container.appendChild(div);
-  }
-
-  // Total card
-  const totalDiv = document.createElement('div');
-  totalDiv.className = 'total-card';
-  totalDiv.innerHTML = `
-    <div class="total-card-title">Totale inzet</div>
-    <div class="total-card-row">
-      <span class="total-card-label">Inzet €</span>
-      <input type="number" id="m-total-inp" value="100" step="1" min="0"
-        oninput="onTotalChange(this.value)">
-    </div>
-    <div class="df-row">
-      <div class="df-item">
-        <input type="radio" class="fixed-radio" name="fixed-grp" data-idx="-1" ${fixedIndex === -1 ? 'checked' : ''}
-          onchange="onFixedChange(-1)">
-        <span>Fixed</span>
-      </div>
-      <div class="df-item" style="margin-left:auto">
-        <span class="leg-card-profit profit-zero" id="m-total-profit">—</span>
-      </div>
-    </div>
-  `;
-  container.appendChild(totalDiv);
+function toonSom(r) {
+  $('som-odds').textContent  = r ? `${uitkomsten.map(u => `1 / ${alsOdds(u.odds)}`).join(' + ')} = ${komma(r.som, 5)}` : '–';
+  $('som-winst').textContent = r ? `1 / ${komma(r.som, 5)} − 1 = ${komma(r.procent, 2).replace('-', '−')}%` : '–';
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// INIT
-// ─────────────────────────────────────────────────────────────────────────────
-function init() {
-  const p      = new URLSearchParams(window.location.search);
-  const match  = p.get('match')  || '';
-  const market = p.get('market') || '';
-  const odds   = (p.get('odds')   || '').split(',').map(Number).filter(n => n > 1);
-  const labels = (p.get('labels') || '').split('|');
-  const bms    = (p.get('bms')    || '').split('|');
-  const stake  = parseFloat(p.get('stake')) || 100;
+// ── Starten ──────────────────────────────────────────────────
 
-  if (match)  document.getElementById('match-title').textContent  = match;
-  if (market) document.getElementById('market-title').textContent = market;
-
-  numLegs    = Math.max(2, odds.length);
-  fixedIndex = -1;
-
-  S = Array.from({ length: numLegs }, (_, i) => ({
-    odds:       odds[i]   || 2.0,
-    stake:      0,
-    distribute: true,
-    label:      labels[i] || `Uitkomst ${i+1}`,
-    bookmaker:  bms[i]    || '',
-  }));
-
-  render();
-
-  // Set total and distribute
-  const totalEl = document.getElementById('total-inp');
-  const mTotalEl = document.getElementById('m-total-inp');
-  if (totalEl)  totalEl.value  = stake;
-  if (mTotalEl) mTotalEl.value = stake;
-
-  recalculate(stake);
+if (link.wedstrijd) {
+  $('wedstrijd').textContent = link.wedstrijd;
+  document.title = `${link.wedstrijd} – Rekenmachine`;
+}
+if (link.wedstrijd || link.markt) {
+  $('markt').textContent = link.markt;
+  $('markt').hidden = !link.markt;
 }
 
-document.addEventListener('DOMContentLoaded', init);
+koppelVeld($('totaal'), {
+  bedrag: true,
+  stap: () => Math.max(1, stap),
+  lees: () => uitkomsten.some(u => u.vast !== null) ? somInzet() : totaal,
+  zet:  v => {
+    totaal = v;
+    for (const u of uitkomsten) u.vast = null;   // zelf een totaal kiezen = alles opnieuw verdelen
+  },
+  leeg: () => {},
+});
+
+$('afronden').addEventListener('change', e => { stap = Number(e.target.value); werkBij(); });
+
+// Zonder link kies je zelf hoeveel uitkomsten er zijn.
+$('aantal').hidden = link.metOdds;
+$('tip').hidden    = !link.metOdds;
+$('aantal').addEventListener('change', e => {
+  const n = Number(e.target.value);
+  uitkomsten = Array.from({ length: n }, (_, i) => uitkomsten[i] ?? nieuweUitkomst(i));
+  bouwRijen();
+  werkBij();
+});
+
+bouwRijen();
+werkBij();
 </script>
 </body>
 </html>
