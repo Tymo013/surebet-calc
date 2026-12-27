@@ -144,11 +144,14 @@
     .slot svg { width: 20px; height: 20px; }
     .slot:hover, .slot[aria-pressed=true] { color: var(--zwart); }
     .slot:focus-visible { outline: 2.5px solid var(--zwart); outline-offset: -5px; }
+    .totaal .slot { color: var(--zacht-zwart); }
+    .totaal .slot:hover, .totaal .slot[aria-pressed=true] { color: var(--wit); }
+    .totaal .slot:focus-visible { outline-color: var(--wit); }
     .slot .dicht, .slot[aria-pressed=true] .open { display: none; }
     .slot[aria-pressed=true] .dicht { display: block; }
 
     .hulp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: end; padding-top: 18px; border-top: 1px solid var(--lijn-zwart); }
-    .hulp > p { font-size: var(--t2); line-height: 1.45; color: var(--licht); max-width: 38ch; text-wrap: pretty; }
+    .hulp > p { font-size: var(--t2); line-height: 1.45; color: var(--licht); max-width: 38ch; min-height: 5.8em; text-wrap: pretty; }
     legend { padding: 0; margin-bottom: 8px; font-size: var(--t2); }
     .hulp legend { font-size: var(--t1); color: var(--licht); }
     .keuzes { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -241,7 +244,7 @@
 
     <div class="rij totaal">
       <label for="totaal">Samen inzetten</label>
-      <div class="veld"><span aria-hidden="true">€</span><input id="totaal" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off"></div>
+      <div class="veld"><span aria-hidden="true">€</span><input id="totaal" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off"><button type="button" class="slot" id="totaalslot" aria-pressed="false" aria-label="Totaal vastzetten"><svg class="open" aria-hidden="true"><use href="#slot-open"/></svg><svg class="dicht" aria-hidden="true"><use href="#slot-dicht"/></svg></button></div>
     </div>
 
     <div class="balk" id="balk" aria-hidden="true"></div>
@@ -250,7 +253,7 @@
     <ul class="uitkomsten" id="uitkomsten"></ul>
 
     <div class="hulp">
-      <p>Vul je zelf een inzet in, dan staat die vast en rekenen wij de rest uit. Met het slotje maak je hem weer los.</p>
+      <p id="hulp" aria-live="polite">Vul je zelf een inzet in, dan gaat die op slot en rekenen wij de rest uit. Zet je ook het totaal op slot, dan blijft dat gelijk en schuift de andere inzet mee.</p>
       <fieldset id="afronden">
         <legend>Inzet afronden op</legend>
         <div class="keuzes">
@@ -333,36 +336,71 @@ function leesLink(zoektekst) {
   };
 }
 
-// vast = de inzet die de gebruiker zelf heeft ingevuld, of null als wij hem uitrekenen.
+// vast  = de inzet die de gebruiker zelf heeft ingevuld, of null als wij hem uitrekenen.
+// beurt = wanneer hij is vastgezet: hoe lager, hoe langer geleden.
 function nieuweUitkomst(i, label, bookmaker, odds) {
   const geldig = geldigeOdds(odds) ? odds : null;
-  return { label: label || `Uitkomst ${i + 1}`, bookmaker: bookmaker || '', odds: geldig, uitLink: geldig, vast: null, inzet: null };
+  return { label: label || `Uitkomst ${i + 1}`, bookmaker: bookmaker || '', odds: geldig, uitLink: geldig, vast: null, beurt: 0, inzet: null };
 }
 
 // ── Rekenen ──────────────────────────────────────────────────
 
 function geldigeOdds(v) { return Number.isFinite(v) && v > 1; }
 function opCenten(v)    { return Math.round(v * 100) / 100 || 0; }
+function staatVast(u)   { return u.vast !== null; }
 
 function rondAf(bedrag, stap) {
   return stap < 1 ? opCenten(bedrag) : Math.round(bedrag / stap) * stap;
 }
 
+// Verdeelt een bedrag tot op de cent. Eerst krijgt iedereen zijn deel, naar
+// beneden afgerond. Wat overblijft gaat stap voor stap naar de uitkomst die op
+// dat moment het minst terugkrijgt. Komt het niet rond uit, dan krijgt één
+// uitkomst een minder rond bedrag: het totaal gaat voor het afronden.
+function verdeelPrecies(uitkomsten, bedrag, stap) {
+  const som    = uitkomsten.reduce((s, u) => s + 1 / u.odds, 0);
+  const sprong = Math.round(stap * 100);
+  const centen = uitkomsten.map(u => Math.floor(bedrag * 100 / som / u.odds / sprong + 1e-9) * sprong);
+  let rest     = Math.round(bedrag * 100) - centen.reduce((s, c) => s + c, 0);
+  while (rest > 0) {
+    const terug = centen.map((c, i) => c * uitkomsten[i].odds);
+    const erbij = Math.min(rest, sprong);
+    centen[terug.indexOf(Math.min(...terug))] += erbij;
+    rest -= erbij;
+  }
+  uitkomsten.forEach((u, i) => { u.inzet = centen[i] / 100; });
+}
+
+// Een vast totaal kan alleen als er nog een uitkomst los is om mee te schuiven,
+// en als er voor die uitkomst geld overblijft.
+function totaalPast(uitkomsten, totaal) {
+  const vaste = uitkomsten.filter(staatVast);
+  if (!vaste.length) return true;
+  return vaste.length < uitkomsten.length && opCenten(vaste.reduce((s, u) => s + u.vast, 0)) < totaal;
+}
+
 // Vult bij elke uitkomst de inzet in en geeft het resultaat terug, of null als
-// er nog odds ontbreken. Staat er niets vast, dan verdelen we het totaal. Staat
-// er wel iets vast, dan krijgen de andere uitkomsten dezelfde opbrengst. Bij
-// meer vaste inzetten kiezen we de laagste opbrengst: dat is in het slechtste
-// geval het gunstigst.
-function bereken(uitkomsten, totaal, stap) {
+// er nog odds ontbreken.
+// - Totaal vast: wat er na de vaste inzetten overblijft, verdelen we over de rest.
+// - Niets vast: we verdelen het totaal.
+// - Alleen inzetten vast: de andere uitkomsten krijgen dezelfde opbrengst. Bij
+//   meer vaste inzetten kiezen we de laagste opbrengst: dat is in het slechtste
+//   geval het gunstigst.
+function bereken(uitkomsten, totaal, stap, totaalVast = false) {
   if (!uitkomsten.every(u => geldigeOdds(u.odds))) {
     for (const u of uitkomsten) u.inzet = u.vast;
     return null;
   }
 
   const som   = uitkomsten.reduce((s, u) => s + 1 / u.odds, 0);
-  const vaste = uitkomsten.filter(u => u.vast !== null);
-  const terug = vaste.length ? Math.min(...vaste.map(u => u.vast * u.odds)) : totaal / som;
-  for (const u of uitkomsten) u.inzet = u.vast ?? rondAf(terug / u.odds, stap);
+  const vaste = uitkomsten.filter(staatVast);
+  if (totaalVast) {
+    for (const u of vaste) u.inzet = u.vast;
+    verdeelPrecies(uitkomsten.filter(u => !staatVast(u)), totaal - vaste.reduce((s, u) => s + u.vast, 0), stap);
+  } else {
+    const terug = vaste.length ? Math.min(...vaste.map(u => u.vast * u.odds)) : totaal / som;
+    for (const u of uitkomsten) u.inzet = u.vast ?? rondAf(terug / u.odds, stap);
+  }
 
   const ingezet = opCenten(uitkomsten.reduce((s, u) => s + u.inzet, 0));
   const winst   = uitkomsten.map(u => opCenten(u.inzet * u.odds - ingezet));
@@ -396,8 +434,12 @@ const link = leesLink(location.search);
 
 let uitkomsten = link.uitkomsten;
 let totaal     = link.totaal;
+let totaalVast = false;   // alleen met het slotje: een getypt totaal blijft los
 let stap       = 1;
-let rijen      = [];   // per uitkomst de onderdelen uit het sjabloon
+let beurt      = 0;
+let melding    = '';      // waarom er vanzelf een slotje is opengegaan
+let rijen      = [];      // per uitkomst de onderdelen uit het sjabloon
+const uitleg   = $('hulp').textContent;
 
 function bouwRijen() {
   $('balk').replaceChildren();
@@ -427,20 +469,16 @@ function bouwRijen() {
       bedrag: true,
       stap: () => Math.max(1, stap),
       lees: () => u.inzet,
-      zet:  v => { u.vast = v; },
+      zet:  v => { zetVast(u, v); maakRuimte(u); },
       leeg: () => { u.vast = null; },
     });
-    el.herstel.addEventListener('click', () => { u.odds = u.uitLink; werkBij(); el.odds.focus(); });
-    el.slot.addEventListener('click', () => {
-      if (u.vast !== null) {
-        // Laatste slotje open: het totaal dat er nu staat is weer leidend.
-        if (uitkomsten.every(x => x === u || x.vast === null)) totaal = somInzet() || totaal;
-        u.vast = null;
-      } else {
-        u.vast = u.inzet;
-      }
-      werkBij();
-    });
+    el.herstel.addEventListener('click', () => { doe(() => { u.odds = u.uitLink; }); el.odds.focus(); });
+    el.slot.addEventListener('click', () => doe(() => {
+      if (!staatVast(u)) return zetVast(u, u.inzet);
+      // Laatste slotje open: het totaal dat er nu staat is weer leidend.
+      if (uitkomsten.every(x => x === u || !staatVast(x))) totaal = samenNu() || totaal;
+      u.vast = null;
+    }));
 
     const deel = document.createElement('i');
     deel.className = `k${i % 5}`;
@@ -452,13 +490,13 @@ function bouwRijen() {
 
 // Tijdens het typen rekenen we mee zodra er een bruikbaar getal staat. Pas als
 // je het veld verlaat, controleren we het en maken we het netjes op.
-function koppelVeld(veld, { bedrag = false, stap, lees, zet, leeg }) {
+function koppelVeld(veld, { bedrag = false, stap, lees, zet, leeg, begin, klaar }) {
   let getypt = false, netBinnen = false;
 
   // Bij binnenkomst het hele getal selecteren, zodat je er meteen overheen typt.
   // Een klik zet daarna de cursor neer, dus dan nog een keer. Bewust zonder
   // setTimeout: een late selectie overschrijft wat je intussen al hebt getypt.
-  veld.addEventListener('focus', () => { getypt = false; netBinnen = true; veld.select(); });
+  veld.addEventListener('focus', () => { getypt = false; netBinnen = true; melding = ''; begin?.(); veld.select(); });
   veld.addEventListener('click', () => {
     if (netBinnen && !getypt && veld.selectionStart === veld.selectionEnd) veld.select();
     netBinnen = false;
@@ -466,10 +504,11 @@ function koppelVeld(veld, { bedrag = false, stap, lees, zet, leeg }) {
   veld.addEventListener('input', () => {
     getypt = true;
     const v = leesGetal(veld.value, bedrag);
-    if (Number.isFinite(v) && zet(v) !== false) werkBij();
+    if (Number.isFinite(v) && zet(v) !== false) werkBij(true);
   });
   veld.addEventListener('blur', () => {
     if (getypt && !(leesGetal(veld.value, bedrag) > (bedrag ? -1 : 1))) leeg();
+    klaar?.();
     werkBij();
   });
   veld.addEventListener('keydown', e => {
@@ -479,28 +518,75 @@ function koppelVeld(veld, { bedrag = false, stap, lees, zet, leeg }) {
     const nieuw = opCenten(Math.max(0, (lees() ?? 0) + (e.key === 'ArrowUp' ? 1 : -1) * stap()));
     if (zet(nieuw) === false) return;
     veld.value = bedrag ? alsInvoer(nieuw) : alsOdds(nieuw);
-    werkBij();
+    werkBij(true);
   });
 }
 
-function somInzet() { return opCenten(uitkomsten.reduce((s, u) => s + (u.inzet ?? 0), 0)); }
+// Het totaal dat in beeld staat: wat je zelf koos, of de som zodra er een inzet vaststaat.
+function samenNu() {
+  const alsSom = uitkomsten.some(staatVast) && uitkomsten.every(u => u.inzet !== null);
+  return alsSom ? opCenten(uitkomsten.reduce((s, u) => s + u.inzet, 0)) : totaal;
+}
+
+// Voor elke klik. Op een telefoon kan een veld actief blijven terwijl je op een slotje
+// tikt. Sluit het dan eerst af, anders blijft er een oud bedrag in staan.
+function doe(actie) {
+  if (document.activeElement?.matches('input[type=text]')) document.activeElement.blur();
+  werkBij();
+  melding = '';
+  actie();
+  werkBij();
+}
+
+// ── Slotjes ──────────────────────────────────────────────────
+// Met het totaal op slot moet er altijd één uitkomst los zijn om mee te schuiven.
+// - Typ je bij de laatste losse, dan blijft het totaal staan en gaat het slotje
+//   open dat het langst dicht zit.
+// - Zet je zelf het laatste slotje dicht, of vul je meer in dan het totaal, dan
+//   gaat het slotje van het totaal open (zie werkBij).
+// - Verander je het totaal zelf, dan blijven de vaste inzetten staan. Is het nieuwe
+//   totaal daar te laag voor, dan gaan ze open, het oudste slotje eerst.
+
+function zetVast(u, bedrag) { u.vast = bedrag; u.beurt = ++beurt; }
+
+function langstVast(lijst) { return lijst.filter(staatVast).reduce((a, b) => a.beurt < b.beurt ? a : b); }
+
+function maakRuimte(behalve) {
+  if (!totaalVast || !uitkomsten.every(staatVast)) return;
+  const los = langstVast(uitkomsten.filter(u => u !== behalve));
+  los.vast = null;
+  melding  = `Het totaal blijft ${euro(totaal)}. Daarom is de inzet op ${los.label} weer los.`;
+}
 
 // ── Bijwerken ────────────────────────────────────────────────
 
 function vulVeld(veld, tekst) { if (document.activeElement !== veld) veld.value = tekst; }
 
-function werkBij() {
-  const r = bereken(uitkomsten, totaal, stap);
-  const ietsVast = uitkomsten.some(u => u.vast !== null);
+// Zolang je typt, gaat het slotje van het totaal alleen voorlopig open: wis je een
+// cijfer te veel, dan zit het weer dicht. Pas als je het veld verlaat, blijft het open.
+function werkBij(typt = false) {
+  const past = totaalVast && totaalPast(uitkomsten, totaal);
+  let hulp = melding;
+  if (totaalVast && !past) {
+    hulp = uitkomsten.every(staatVast)
+      ? 'Alle inzetten staan nu vast. Daarom is het totaal weer los.'
+      : `Van ${euro(totaal)} blijft niets over voor de rest. Daarom is het totaal weer los.`;
+    if (!typt) { totaalVast = false; melding = hulp; }
+  }
 
-  vulVeld($('totaal'), alsInvoer(ietsVast ? somInzet() : totaal));
+  const r = bereken(uitkomsten, totaal, stap, past);
+  const ietsVast = uitkomsten.some(staatVast);
+
+  vulVeld($('totaal'), alsInvoer(samenNu()));
+  $('totaalslot').setAttribute('aria-pressed', String(past));
+  if ($('hulp').textContent !== (hulp || uitleg)) $('hulp').textContent = hulp || uitleg;
 
   uitkomsten.forEach((u, i) => {
     const el = rijen[i];
     vulVeld(el.odds, alsOdds(u.odds));
     vulVeld(el.inzet, alsInvoer(u.inzet));
     el.odds.setAttribute('aria-invalid', String(u.odds === null && u.uitLink !== null));
-    el.slot.setAttribute('aria-pressed', String(u.vast !== null));
+    el.slot.setAttribute('aria-pressed', String(staatVast(u)));
     el.herstel.hidden = u.uitLink === null || u.odds === u.uitLink;
     el.deel.style.flexGrow = r?.ingezet ? u.inzet : 1;
 
@@ -569,27 +655,48 @@ if (link.wedstrijd || link.markt) {
   $('markt').hidden = !link.markt;
 }
 
+// Hoe het stond toen je het totaalveld in ging. Elk getal begint met één cijfer en is
+// dan nog te laag: daarom kijken we bij elk cijfer opnieuw welke inzetten passen.
+let vooraf = null;
+
 koppelVeld($('totaal'), {
   bedrag: true,
   stap: () => Math.max(1, stap),
-  lees: () => uitkomsten.some(u => u.vast !== null) ? somInzet() : totaal,
+  lees: samenNu,
+  begin: () => { vooraf = { totaal, vast: uitkomsten.map(u => u.vast) }; },
   zet:  v => {
     totaal = v;
-    for (const u of uitkomsten) u.vast = null;   // zelf een totaal kiezen = alles opnieuw verdelen
+    // Totaal los: alles opnieuw verdelen. Totaal op slot: houd vast wat er past.
+    uitkomsten.forEach((u, i) => { u.vast = totaalVast ? vooraf.vast[i] : null; });
+    while (!totaalPast(uitkomsten, totaal)) langstVast(uitkomsten).vast = null;
   },
-  leeg: () => {},
+  leeg: () => {
+    totaal = vooraf.totaal;
+    uitkomsten.forEach((u, i) => { u.vast = vooraf.vast[i]; });
+  },
+  klaar: () => {
+    const los = uitkomsten.filter((u, i) => vooraf.vast[i] !== null && !staatVast(u)).map(u => u.label);
+    if (!totaalVast || !los.length) return;
+    melding = `Van ${euro(totaal)} blijft niets over voor de rest. Daarom ${los.length > 1 ? 'zijn de inzetten' : 'is de inzet'} op ${los.join(' en ')} weer los.`;
+  },
 });
+$('totaalslot').addEventListener('click', () => doe(() => {
+  totaal     = samenNu();
+  totaalVast = !totaalVast;
+  maakRuimte();
+}));
 
-$('afronden').addEventListener('change', e => { stap = Number(e.target.value); werkBij(); });
+$('afronden').addEventListener('change', e => doe(() => { stap = Number(e.target.value); }));
 
 // Zonder link kies je zelf hoeveel uitkomsten er zijn.
 $('aantal').hidden = link.metOdds;
 $('tip').hidden    = !link.metOdds;
 $('aantal').addEventListener('change', e => {
   const n = Number(e.target.value);
-  uitkomsten = Array.from({ length: n }, (_, i) => uitkomsten[i] ?? nieuweUitkomst(i));
-  bouwRijen();
-  werkBij();
+  doe(() => {
+    uitkomsten = Array.from({ length: n }, (_, i) => uitkomsten[i] ?? nieuweUitkomst(i));
+    bouwRijen();
+  });
 });
 
 bouwRijen();
